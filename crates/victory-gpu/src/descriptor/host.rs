@@ -3776,7 +3776,12 @@ impl HostHeap {
                 // and a pad.)
                 let at = u64::from(desc[10]) | u64::from(desc[11]) << 32;
                 let held = crate::resource::placed_bytes_from(resource, crate::resource::first_mip(desc));
-                Some((resource, at, desc[4], held.map_or(u64::MAX, |held| at.saturating_add(held))))
+                Some((
+                    resource,
+                    at,
+                    crate::resource::view_first(desc),
+                    held.map_or(u64::MAX, |held| at.saturating_add(held)),
+                ))
             }
             _ => None,
         };
@@ -5566,6 +5571,13 @@ fn make_twinned(
                     };
                     crate::tiles::show_from(desc.get_or_insert(whole), first, u32::from(own.MipLevels));
                 }
+                let floor = crate::resource::detail_floor(resource);
+                if floor > 0
+                    && let Some(desc) = &mut desc
+                {
+                    let own = unsafe { texture.GetDesc() };
+                    cap_detail(desc, floor, u32::from(own.MipLevels) + copy.base);
+                }
                 if copy.base > 0
                     && let Some(desc) = &mut desc
                 {
@@ -5705,6 +5717,45 @@ fn make_twinned(
                 buffer_srv(address, len, srv_desc(words), at, twin)
             }
         }
+    }
+}
+
+fn cap_detail(desc: &mut D3D12_SHADER_RESOURCE_VIEW_DESC, floor: u32, levels: u32) {
+    if levels <= 1 {
+        return;
+    }
+    let cap = |most: u32, mips: u32, min_lod: &mut f32| {
+        let last = match mips {
+            0 | u32::MAX => levels - 1,
+            n => most.saturating_add(n - 1).min(levels - 1),
+        };
+        let at = floor.min(last);
+        if at > most && *min_lod < at as f32 {
+            *min_lod = at as f32;
+        }
+    };
+    match desc.ViewDimension {
+        D3D12_SRV_DIMENSION_TEXTURE2D => {
+            let t = unsafe { &mut desc.Anonymous.Texture2D };
+            cap(t.MostDetailedMip, t.MipLevels, &mut t.ResourceMinLODClamp);
+        }
+        D3D12_SRV_DIMENSION_TEXTURE2DARRAY => {
+            let t = unsafe { &mut desc.Anonymous.Texture2DArray };
+            cap(t.MostDetailedMip, t.MipLevels, &mut t.ResourceMinLODClamp);
+        }
+        D3D12_SRV_DIMENSION_TEXTURECUBE => {
+            let t = unsafe { &mut desc.Anonymous.TextureCube };
+            cap(t.MostDetailedMip, t.MipLevels, &mut t.ResourceMinLODClamp);
+        }
+        D3D12_SRV_DIMENSION_TEXTURECUBEARRAY => {
+            let t = unsafe { &mut desc.Anonymous.TextureCubeArray };
+            cap(t.MostDetailedMip, t.MipLevels, &mut t.ResourceMinLODClamp);
+        }
+        D3D12_SRV_DIMENSION_TEXTURE3D => {
+            let t = unsafe { &mut desc.Anonymous.Texture3D };
+            cap(t.MostDetailedMip, t.MipLevels, &mut t.ResourceMinLODClamp);
+        }
+        _ => {}
     }
 }
 
