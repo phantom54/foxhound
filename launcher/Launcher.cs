@@ -475,6 +475,10 @@ namespace Foxhound
                     new string[] { "auto", "sharp", "ondemand" },
                     new string[] { "Auto (all detail)", "All detail loaded (sharp)", "Detail on demand (less VRAM, blurry or missing textures)" },
                     "All detail loaded: every texture level is put on the card. On demand: levels are loaded as they are needed; less memory, but on a full card textures stay blurry or missing (Series S test at 6 GB, 2026-11-28). Auto: all detail on every card."),
+                new Opt("drop_mips", "Drop mip levels", false, "2",
+                    new string[] { "0", "1", "2", "3", "4", "5" },
+                    new string[] { "0: full detail", "1 level dropped", "2 levels dropped (default)", "3 levels dropped", "4 levels dropped", "5 levels dropped" },
+                    "How many of each texture's largest mip levels are left out. Every level dropped halves a texture's width and height (a quarter of its memory and of what the card reads), so the picture gets softer and the card needs less memory. 0 keeps every level. A texture the game already shows from a smaller level is not made smaller again, and a texture is never cut below its smallest level."),
                 new Opt("water", "Water", false, "light",
                     new string[] { "light", "nopatches" },
                     new string[] { "With its light (dark patches can show)", "No dark patches (darker water, faster)" },
@@ -539,7 +543,7 @@ namespace Foxhound
             "VICTORY_DLSS", "VICTORY_DLSS_MODE", "VICTORY_FRAMEGEN", "VICTORY_STREAMLINE_DIR", "VICTORY_VRAM_BUDGET_MB",
             "VICTORY_FRAME_INTERVAL_MS", "VICTORY_RECORD", "VICTORY_LOG", "VICTORY_GAME_DIR", "VICTORY_LEVELS_ON_DEMAND", "VICTORY_RIPE_BLOCKS",
             "VICTORY_AMBIENT", "VICTORY_AMBIENT_AIR", "VICTORY_AMBIENT_SPECULAR", "VICTORY_DISPLAY", "VICTORY_LAUNCHER_KEYS", "VICTORY_CONTROLS_FILE",
-            "VICTORY_PLACED_ORDER", "VICTORY_FRAMEGEN_FRAMES", "VICTORY_DATA_DIR", "VICTORY_GAMERTAG", "VICTORY_TEARING", "VICTORY_FSR_FRAMEGEN", "VICTORY_LEAVE_OUT", "VICTORY_HELPER_PRIORITY", "VICTORY_FG_RECT", "VICTORY_FG_BARS_CLEAR",
+            "VICTORY_PLACED_ORDER", "VICTORY_FRAMEGEN_FRAMES", "VICTORY_DATA_DIR", "VICTORY_GAMERTAG", "VICTORY_TEARING", "VICTORY_FSR_FRAMEGEN", "VICTORY_LEAVE_OUT", "VICTORY_HELPER_PRIORITY", "VICTORY_FG_RECT", "VICTORY_FG_BARS_CLEAR", "VICTORY_DROP_MIPS",
         };
 
         public static bool SeriesS(Store s) { return s.Get("resolution", "1440") == "1080"; }
@@ -597,6 +601,9 @@ namespace Foxhound
             // (auto was "on demand under 11 GB" until 2026-11-28: on a 6 GB card it left the opening's textures and
             // models missing, ~19,600 waiting; off, as the layer's default, they load)
             if (textures == "ondemand") env["VICTORY_LEVELS_ON_DEMAND"] = "1";
+            int dropMips;
+            if (!int.TryParse(s.Get("drop_mips", "2"), out dropMips) || dropMips < 0 || dropMips > 5) dropMips = 2;
+            env["VICTORY_DROP_MIPS"] = dropMips.ToString();
             env["VICTORY_AMBIENT"] = s.Get("ambient", "0.8");
             env["VICTORY_DISPLAY"] = s.Get("display", "fullscreen");
             // Water without its tiled light (the two programs that leave black tiles on NVIDIA).
