@@ -70,6 +70,8 @@ Display          Fullscreen (borderless) / borderless window / window.
 VRAM limit       The most video memory the layer plans with. Auto = what
                  Windows reports for your card.
 Texture loading  All detail loaded (12 GB or more) / detail on demand.
+Drop mip levels  0 to 5 (default 2): how many of each texture's largest mip
+                 levels are left out. Less memory, a softer picture.
 Frame rate       The title's own 30 fps / a 60 fps target (experimental).
 Process priority Normal / above normal / high.
 Further switches One NAME=value a line; see the repository's README.
