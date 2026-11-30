@@ -1351,9 +1351,64 @@ pub(crate) fn held_only() -> bool {
 pub(crate) fn first_mip(view: &[u32]) -> u32 {
     const TEXTURE_2D_VIEW: u32 = 4;
     match *view {
+        [_, TEXTURE_2D_VIEW, _, _, first, levels, ..] => dropped_first(first.min(15), levels),
         [_, TEXTURE_2D_VIEW, _, _, first, ..] => first.min(15),
         _ => 0,
     }
+}
+
+pub(crate) fn view_first(view: &[u32]) -> u32 {
+    const TEXTURE_2D_VIEW: u32 = 4;
+    match *view {
+        [_, TEXTURE_2D_VIEW, ..] => first_mip(view),
+        [_, _, _, _, first, ..] => first,
+        _ => 0,
+    }
+}
+
+pub(crate) fn drop_mips() -> u32 {
+    static DROP: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *DROP.get_or_init(|| {
+        std::env::var("VICTORY_DROP_MIPS")
+            .ok()
+            .and_then(|v| v.trim().parse::<u32>().ok())
+            .map_or(2, |n| n.min(5))
+    })
+}
+
+#[cfg(windows)]
+fn drops_levels() -> bool {
+    held_only()
+}
+
+#[cfg(not(windows))]
+fn drops_levels() -> bool {
+    true
+}
+
+pub(crate) fn dropped_first(first: u32, levels: u32) -> u32 {
+    let drop = drop_mips();
+    if drop == 0 || !drops_levels() {
+        return first;
+    }
+    let last = match levels {
+        0 | u32::MAX => u32::MAX,
+        n => first.saturating_add(n - 1),
+    };
+    first.max(drop.min(last))
+}
+
+#[cfg(windows)]
+pub(crate) fn detail_floor(this: This) -> u32 {
+    let drop = drop_mips();
+    if drop == 0 || this.is_null() {
+        return 0;
+    }
+    let r = resource(this);
+    if r.desc.dimension == BUFFER || !fills(&r.desc) || alias_of(this).is_some() {
+        return 0;
+    }
+    drop
 }
 
 /// The level from which on a texture of layout `layout` is read for a view
